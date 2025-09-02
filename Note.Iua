@@ -1,0 +1,73 @@
+-- 👽 LocalScript ฟาร์มเวลคลาสเอเลี่ยน + ตีออโต้
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- ตั้งค่าตัวแปร
+local FarmingEnabled = true
+local FarmRange = 100
+local FarmTime = 0
+local AttackCooldown = 0.5
+local AttackTimer = 0
+local TeleportEnabled = true
+local AttackEvent = ReplicatedStorage:FindFirstChild("AttackEnemy")
+local KillCount = 0
+
+-- GUI
+local GUI = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+local Btn = Instance.new("TextButton", GUI)
+Btn.Size, Btn.Position, Btn.Text, Btn.BackgroundColor3 = UDim2.new(0,150,0,50), UDim2.new(0,20,0,20), "ฟาร์ม: เปิด", Color3.fromRGB(0,170,255)
+local Label = Instance.new("TextLabel", GUI)
+Label.Size, Label.Position, Label.Text, Label.BackgroundColor3, Label.TextColor3, Label.TextScaled = UDim2.new(0,150,0,50), UDim2.new(0,20,0,80), "เวลาฟาร์ม: 0 วินาที", Color3.fromRGB(50,50,50), Color3.new(1,1,1), true
+local KillLabel = Instance.new("TextLabel", GUI)
+KillLabel.Size, KillLabel.Position, KillLabel.Text, KillLabel.BackgroundColor3, KillLabel.TextColor3, KillLabel.TextScaled = UDim2.new(0,150,0,50), UDim2.new(0,20,0,140), "ฆ่า: 0 ตัว", Color3.fromRGB(50,50,50), Color3.new(1,1,1), true
+
+-- ปุ่มเปิด/ปิดฟาร์ม
+Btn.MouseButton1Click:Connect(function()
+    FarmingEnabled = not FarmingEnabled
+    Btn.Text = FarmingEnabled and "ฟาร์ม: เปิด" or "ฟาร์ม: ปิด"
+end)
+
+-- ฟังก์ชันหาศัตรูใกล้ที่สุด
+local function GetNearestEnemy()
+    local nearest, dist = nil, math.huge
+    for _, obj in pairs(workspace:GetChildren()) do
+        if obj:FindFirstChild("Humanoid") and obj:FindFirstChild("HumanoidRootPart") and obj.Humanoid.Health > 0 then
+            local d = (obj.HumanoidRootPart.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+            if d <= FarmRange and d < dist then
+                nearest, dist = obj, d
+            end
+        end
+    end
+    return nearest
+end
+
+-- ฟังก์ชันโจมตี
+local function Attack(enemy)
+    if enemy and AttackEvent then
+        if TeleportEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            -- วาปไปข้างหลังศัตรู
+            LocalPlayer.Character.HumanoidRootPart.CFrame = enemy.HumanoidRootPart.CFrame + enemy.HumanoidRootPart.CFrame.LookVector*-3
+        end
+        AttackEvent:FireServer(enemy)
+        -- อัปเดตจำนวนฆ่า (สมมติโจมตี = ฆ่า)
+        KillCount = KillCount + 1
+        KillLabel.Text = "ฆ่า: " .. KillCount .. " ตัว"
+    end
+end
+
+-- Loop ฟาร์มหลัก
+RunService.RenderStepped:Connect(function(dt)
+    if FarmingEnabled and LocalPlayer.Character then
+        FarmTime = FarmTime + dt
+        AttackTimer = AttackTimer + dt
+        Label.Text = "เวลาฟาร์ม: "..math.floor(FarmTime).." วินาที"
+
+        if AttackTimer >= AttackCooldown then
+            local enemy = GetNearestEnemy()
+            if enemy then Attack(enemy) end
+            AttackTimer = 0
+        end
+    end
+end)
